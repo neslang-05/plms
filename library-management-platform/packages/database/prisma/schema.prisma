@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  firstName     String
+  lastName      String
+  role          UserRole  @default(MEMBER)
+  avatar        String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  borrowedBooks Loan[]
+  readingLists  ReadingList[]
+  @@index([email])
+}
+
+enum UserRole {
+  ADMIN
+  LIBRARIAN
+  MEMBER
+  GUEST
+}
+
+model Book {
+  id              String    @id @default(cuid())
+  isbn10          String?   @unique
+  isbn13          String?   @unique
+  title           String
+  subtitle        String?
+  authors         String[]
+  publisher       String?
+  publishedDate   DateTime?
+  pageCount       Int?
+  description     String?   @db.Text
+  coverImage      String?
+  coverImageThumb String?
+  categories      String[]
+  tags            String[]
+  language        String    @default("en")
+  location        String?
+  condition       BookCondition?
+  format          BookFormat @default(PAPERBACK)
+  barcode         String?   @unique
+  qrCode          String?   @unique
+  nfcTag          String?   @unique
+  purchaseDate    DateTime?
+  purchasePrice   Decimal?  @db.Decimal(10, 2)
+  vendor          String?
+  copiesAvailable Int       @default(1)
+  copiesTotal     Int       @default(1)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  loans           Loan[]
+  @@index([isbn13])
+  @@index([title])
+  @@fulltext([title, authors, description])
+}
+
+enum BookCondition {
+  NEW
+  LIKE_NEW
+  VERY_GOOD
+  GOOD
+  ACCEPTABLE
+  POOR
+}
+
+enum BookFormat {
+  HARDCOVER
+  PAPERBACK
+  EBOOK
+  AUDIOBOOK
+}
+
+model Loan {
+  id            String      @id @default(cuid())
+  bookId        String
+  book          Book        @relation(fields: [bookId], references: [id])
+  userId        String
+  user          User        @relation(fields: [userId], references: [id])
+  checkoutDate  DateTime    @default(now())
+  dueDate       DateTime
+  returnDate    DateTime?
+  renewalCount  Int         @default(0)
+  status        LoanStatus  @default(ACTIVE)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  @@index([userId])
+  @@index([bookId])
+  @@index([status])
+}
+
+enum LoanStatus {
+  ACTIVE
+  RETURNED
+  OVERDUE
+  RESERVED
+}
+
+model ReadingList {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  name        String
+  description String?
+  bookIds     String[]
+  isPublic    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([userId])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  color       String
+  description String?
+  createdAt   DateTime @default(now())
+}
+
+model SystemSettings {
+  id                String   @id @default(cuid())
+  libraryName       String
+  libraryLogo       String?
+  loanDurationDays  Int      @default(14)
+  maxRenewals       Int      @default(2)
+  maxBooksPerUser   Int      @default(5)
+  emailEnabled      Boolean  @default(true)
+  smsEnabled        Boolean  @default(false)
+  updatedAt         DateTime @updatedAt
+}
